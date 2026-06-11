@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>토마토 타이머 / 番茄计时器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #faf9f7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    color: #1a1a1a;
+  }
+  .card {
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: 0 2px 24px rgba(0,0,0,0.08);
+    padding: 2.5rem 2rem;
+    width: 360px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .tomato-svg { margin-bottom: 0.75rem; }
+  .cycle-dots { display: flex; gap: 10px; margin-bottom: 1.5rem; }
+  .dot {
+    width: 11px; height: 11px;
+    border-radius: 50%;
+    background: #e8e5e0;
+    border: 1.5px solid #ccc;
+    transition: background 0.3s;
+  }
+  .dot.done { background: #D85A30; border-color: #D85A30; }
+  .dot.active { background: transparent; border-color: #D85A30; box-shadow: 0 0 0 3px #D85A3020; }
+
+  .mode-label {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: #888;
+    margin-bottom: 0.4rem;
+  }
+  .mode-label.work { color: #D85A30; }
+  .mode-label.rest { color: #1D9E75; }
+
+  .timer-display {
+    font-family: 'DM Mono', monospace;
+    font-size: 76px;
+    font-weight: 500;
+    color: #1a1a1a;
+    line-height: 1;
+    letter-spacing: -2px;
+    margin-bottom: 1.75rem;
+    text-align: center;
+  }
+
+  .progress-bar-wrap {
+    width: 260px;
+    height: 4px;
+    background: #ede9e3;
+    border-radius: 2px;
+    margin-bottom: 2rem;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    border-radius: 2px;
+    background: #D85A30;
+    transition: width 1s linear, background 0.5s;
+    width: 100%;
+  }
+  .progress-bar.rest { background: #1D9E75; }
+
+  .controls { display: flex; gap: 12px; margin-bottom: 1.75rem; }
+  .btn {
+    border: 1px solid #ddd;
+    background: #fff;
+    color: #333;
+    border-radius: 10px;
+    padding: 10px 26px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn:hover { background: #f5f3f0; }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary { background: #D85A30; color: #fff; border-color: #D85A30; }
+  .btn.primary:hover { background: #993C1D; border-color: #993C1D; }
+  .btn.primary.rest-mode { background: #1D9E75; border-color: #1D9E75; }
+  .btn.primary.rest-mode:hover { background: #0F6E56; border-color: #0F6E56; }
+
+  .settings-row { display: flex; gap: 24px; align-items: center; margin-bottom: 1.25rem; }
+  .setting-group { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .setting-group label { font-size: 11px; color: #999; letter-spacing: 0.06em; text-transform: uppercase; }
+  .setting-group input {
+    width: 68px;
+    text-align: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 7px 8px;
+    background: #fff;
+    color: #1a1a1a;
+    outline: none;
+  }
+  .setting-group input:focus { border-color: #D85A30; }
+
+  .status-msg {
+    font-size: 13px;
+    color: #999;
+    min-height: 18px;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <svg class="tomato-svg" width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="32" cy="36" rx="22" ry="20" fill="#D85A30"/>
+    <path d="M32 16 C32 16 28 8 22 10 C16 12 18 18 24 18 C24 18 26 10 32 16Z" fill="#3B6D11"/>
+    <path d="M32 16 C32 16 36 8 42 10 C48 12 46 18 40 18 C40 18 38 10 32 16Z" fill="#639922"/>
+    <ellipse cx="25" cy="32" rx="5" ry="7" fill="#E87040" opacity="0.35"/>
+  </svg>
+
+  <div class="cycle-dots">
+    <div class="dot active" id="dot0"></div>
+    <div class="dot" id="dot1"></div>
+    <div class="dot" id="dot2"></div>
+  </div>
+
+  <div class="mode-label work" id="modeLabel">집중 시간</div>
+  <div class="timer-display" id="timerDisplay">25:00</div>
+
+  <div class="progress-bar-wrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" onclick="resetTimer()">초기화</button>
+    <button class="btn primary" id="mainBtn" onclick="toggleTimer()">시작</button>
+  </div>
+
+  <div class="settings-row">
+    <div class="setting-group">
+      <label>집중 (분)</label>
+      <input type="number" id="workMin" value="25" min="1" max="60" onchange="applySettings()">
+    </div>
+    <div class="setting-group">
+      <label>휴식 (분)</label>
+      <input type="number" id="restMin" value="5" min="1" max="30" onchange="applySettings()">
+    </div>
+  </div>
+
+  <div class="status-msg" id="statusMsg">시작 버튼을 눌러 집중을 시작하세요.</div>
+</div>
+
+<script>
+  let workSeconds = 25 * 60;
+  let restSeconds = 5 * 60;
+  let totalSeconds = workSeconds;
+  let remaining = workSeconds;
+  let isRunning = false;
+  let intervalId = null;
+  let currentCycle = 0;
+  let isRest = false;
+  let waitingForNext = false;
+  const TOTAL_CYCLES = 3;
+
+  function fmt(s) {
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+  }
+
+  function updateUI() {
+    document.getElementById('timerDisplay').textContent = fmt(remaining);
+    const pct = (remaining / totalSeconds) * 100;
+    const bar = document.getElementById('progressBar');
+    bar.style.width = pct + '%';
+    bar.className = 'progress-bar' + (isRest ? ' rest' : '');
+
+    const modeLabel = document.getElementById('modeLabel');
+    if (isRest) {
+      modeLabel.textContent = '휴식 시간';
+      modeLabel.className = 'mode-label rest';
+    } else {
+      modeLabel.textContent = '집중 시간';
+      modeLabel.className = 'mode-label work';
+    }
+
+    const mainBtn = document.getElementById('mainBtn');
+    mainBtn.className = 'btn primary' + (isRest ? ' rest-mode' : '');
+
+    for (let i = 0; i < TOTAL_CYCLES; i++) {
+      const dot = document.getElementById('dot' + i);
+      dot.className = 'dot';
+      if (i < currentCycle) dot.classList.add('done');
+      else if (i === currentCycle) dot.classList.add('active');
+    }
+  }
+
+  function applySettings() {
+    if (isRunning) return;
+    workSeconds = parseInt(document.getElementById('workMin').value || 25) * 60;
+    restSeconds = parseInt(document.getElementById('restMin').value || 5) * 60;
+    resetTimer();
+  }
+
+  function toggleTimer() {
+    if (waitingForNext) { proceedNext(); return; }
+    if (isRunning) {
+      clearInterval(intervalId);
+      isRunning = false;
+      document.getElementById('mainBtn').textContent = '계속';
+      document.getElementById('statusMsg').textContent = '일시정지 중입니다.';
+    } else {
+      startTimer();
+    }
+  }
+
+  function startTimer() {
+    isRunning = true;
+    document.getElementById('mainBtn').textContent = '일시정지';
+    document.getElementById('statusMsg').textContent = isRest
+      ? `휴식 중 — 사이클 ${currentCycle + 1} / ${TOTAL_CYCLES}`
+      : `집중 중 — 사이클 ${currentCycle + 1} / ${TOTAL_CYCLES}`;
+    intervalId = setInterval(tick, 1000);
+  }
+
+  function tick() {
+    remaining--;
+    updateUI();
+    if (remaining <= 0) {
+      clearInterval(intervalId);
+      isRunning = false;
+      onPhaseDone();
+    }
+  }
+
+  function onPhaseDone() {
+    if (!isRest) {
+      if (currentCycle < TOTAL_CYCLES - 1) {
+        waitingForNext = true;
+        document.getElementById('mainBtn').textContent = '휴식 시작 →';
+        document.getElementById('statusMsg').textContent = '✓ 집중 완료! 버튼을 눌러 휴식을 시작하세요.';
+      } else {
+        allDone();
+      }
+    } else {
+      currentCycle++;
+      waitingForNext = true;
+      document.getElementById('mainBtn').textContent = '집중 시작 →';
+      document.getElementById('statusMsg').textContent = '✓ 휴식 완료! 버튼을 눌러 다음 집중을 시작하세요.';
+      updateUI();
+    }
+  }
+
+  function proceedNext() {
+    waitingForNext = false;
+    if (!isRest && currentCycle < TOTAL_CYCLES - 1) {
+      isRest = true;
+      totalSeconds = restSeconds;
+      remaining = restSeconds;
+    } else {
+      isRest = false;
+      totalSeconds = workSeconds;
+      remaining = workSeconds;
+    }
+    updateUI();
+    startTimer();
+  }
+
+  function allDone() {
+    for (let i = 0; i < TOTAL_CYCLES; i++) document.getElementById('dot' + i).className = 'dot done';
+    document.getElementById('modeLabel').textContent = '완료!';
+    document.getElementById('modeLabel').className = 'mode-label';
+    document.getElementById('mainBtn').textContent = '다시 시작';
+    document.getElementById('mainBtn').onclick = resetTimer;
+    document.getElementById('statusMsg').textContent = '🎉 3회 완료! 수고하셨습니다.';
+  }
+
+  function resetTimer() {
+    clearInterval(intervalId);
+    isRunning = false; isRest = false; currentCycle = 0; waitingForNext = false;
+    workSeconds = parseInt(document.getElementById('workMin').value || 25) * 60;
+    restSeconds = parseInt(document.getElementById('restMin').value || 5) * 60;
+    totalSeconds = workSeconds;
+    remaining = workSeconds;
+    document.getElementById('mainBtn').textContent = '시작';
+    document.getElementById('mainBtn').onclick = toggleTimer;
+    document.getElementById('statusMsg').textContent = '시작 버튼을 눌러 집중을 시작하세요.';
+    updateUI();
+  }
+
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter') toggleTimer(); });
+  updateUI();
+</script>
+</body>
+</html>
